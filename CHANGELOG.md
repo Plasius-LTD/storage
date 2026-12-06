@@ -8,6 +8,8 @@ The format is based on **[Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+- Refresh npm dependency lockfile to current supported stable versions (weekly maintenance, 2026-12-06). Refresh published Plasius package baselines after upstream releases.
+
 ## [1.3.16] - 2026-11-24
 
 - Fix release preparation so an incomplete version is reused only when its tag is absent or identifies the current commit; conflicting tags remain immutable and require a fresh version.

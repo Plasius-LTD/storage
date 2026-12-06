@@ -35,8 +35,8 @@
   "license": "MIT",
   "dependencies": {
     "@azure/storage-file-share": "^12.33.0",
-    "@plasius/entity-manager": "^1.3.1",
-    "@plasius/schema": "^1.5.1"
+    "@plasius/entity-manager": "^1.3.3",
+    "@plasius/schema": "^1.5.7"
   },
   "devDependencies": {
     "@azure/cosmos": "^4.10.2",
