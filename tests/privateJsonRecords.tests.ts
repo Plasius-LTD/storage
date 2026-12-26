@@ -131,7 +131,7 @@ describe("private JSON records", () => {
     expect(f.blobs.size).toBe(1);
   });
   it("checks transfer framing, codec and cancellation during an active read", async () => {
-    for (const mutation of ["length", "type", "gzip", "json", "etag", "stream"] as const) {
+    for (const mutation of ["length", "length-missing", "length-negative", "length-large", "type", "type-missing", "gzip", "json", "etag", "stream", "stream-null", "stream-string"] as const) {
       const f = fixture();
       await f.store.create("x", { value: "safe" });
       const old = f.container.getBlockBlobClient.bind(f.container);
@@ -140,10 +140,16 @@ describe("private JSON records", () => {
         return { ...client, download: async (...args) => {
           const record = await client.download(...args);
           if (mutation === "length") return { ...record, contentLength: record.contentLength! + 1 };
+          if (mutation === "length-missing") return { ...record, contentLength: undefined };
+          if (mutation === "length-negative") return { ...record, contentLength: -1 };
+          if (mutation === "length-large") return { ...record, contentLength: 1024 * 1024 };
           if (mutation === "type") return { ...record, contentType: "text/html" };
+          if (mutation === "type-missing") return { ...record, contentType: undefined };
           if (mutation === "gzip") return { ...record, contentType: "application/vnd.plasius.private-json-v1+gzip" };
           if (mutation === "json") { const bytes = Buffer.from("not json"); return { ...record, contentLength: bytes.length, readableStreamBody: (async function* () { yield bytes; })() }; }
           if (mutation === "stream") return { ...record, readableStreamBody: { on() {} } };
+          if (mutation === "stream-null") return { ...record, readableStreamBody: null };
+          if (mutation === "stream-string") return { ...record, readableStreamBody: "not a byte stream" };
           return { ...record, etag: undefined };
         } };
       };
@@ -188,6 +194,12 @@ describe("private JSON records", () => {
       f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [{ name: "private-json/v1/fixture/actor-1/history/x", properties: { etag: value } }] } }; } });
       await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "integrity" });
     }
+    for (const name of [undefined, 42, {}, "other-scope/x"]) {
+      f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [{ name: name as string, properties: { etag: '"one"' } }] } }; } });
+      await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "integrity" });
+    }
+    f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [{ name: "private-json/v1/fixture/actor-1/history/x", properties: undefined as unknown as { etag: string } }] } }; } });
+    await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "integrity" });
     f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [] }, continuationToken: "x".repeat(4097) }; } });
     await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "integrity" });
     f.container.getBlockBlobClient = () => ({ uploadData: async () => ({}), download: () => new Promise(() => {}), delete: async () => { throw Error("private provider details"); } });
