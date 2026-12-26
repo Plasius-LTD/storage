@@ -45,3 +45,7 @@ boundary; runtime reads require async byte iteration and framing/integrity check
 
 Conditional revision tokens must be one quoted strong ETag. Wildcards, lists,
 unquoted tokens and header line breaks are rejected, including provider results.
+
+Azure XML listing returns its hexadecimal ETag without header quotes. The list
+boundary restores quotes for that exact value before conditional deletion; it
+continues to reject wildcard/list tokens and validates every returned path.

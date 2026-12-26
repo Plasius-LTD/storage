@@ -172,4 +172,13 @@ describe("private JSON records", () => {
     f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [{ name: "other/scope", properties: { etag: "etag" } }] } }; } });
     await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "integrity" });
   });
+  it("normalizes the Azure XML-list unquoted hexadecimal ETag for exact conditional deletion", async () => {
+    const f = fixture();
+    await f.store.create("one", {});
+    const blob = [...f.blobs.values()][0]!; blob.etag = '"0x1ABCD"';
+    f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [{ name: [...f.blobs.keys()][0]!, properties: { etag: "0x1ABCD" } }] } }; } });
+    const page = await f.store.listPage({ maxItems: 10 });
+    expect(page.items[0]!.etag).toBe(blob.etag);
+    expect(await f.store.remove("one", page.items[0]!.etag)).toBe(true);
+  });
 });

@@ -57,6 +57,13 @@ function token(value: unknown): asserts value is string {
 function etag(value: unknown): value is string {
   return typeof value === "string" && /^"[^"\r\n]{1,1022}"$/.test(value);
 }
+function listedEtag(value: unknown): string {
+  // Azure's XML list body omits the header quotes for its hexadecimal ETag.
+  // Restore the exact strong header token, never a wildcard or an ETag list.
+  if (typeof value === "string" && /^0x[0-9a-f]{1,64}$/i.test(value)) return `"${value}"`;
+  if (etag(value)) return value;
+  throw new PrivateJsonRecordError("integrity");
+}
 function bound(value: number, min: number, max: number) {
   if (!Number.isSafeInteger(value) || value < min || value > max) throw new PrivateJsonRecordError("invalid");
   return value;
@@ -212,9 +219,9 @@ export function createPrivateJsonRecordStore<T>(options: {
         for await (const page of options.container.listBlobsFlat({ prefix, abortSignal: s }).byPage({ maxPageSize: maxItems, continuationToken: settings.continuationToken })) {
           if (!page.segment || !Array.isArray(page.segment.blobItems) || page.segment.blobItems.length > maxItems || page.continuationToken !== undefined && (typeof page.continuationToken !== "string" || Buffer.byteLength(page.continuationToken) > 4096)) throw new PrivateJsonRecordError("integrity");
           const items = page.segment.blobItems.map((item) => {
-            if (typeof item.name !== "string" || !item.name.startsWith(prefix) || !etag(item.properties?.etag)) throw new PrivateJsonRecordError("integrity");
+            if (typeof item.name !== "string" || !item.name.startsWith(prefix)) throw new PrivateJsonRecordError("integrity");
             const id = item.name.slice(prefix.length); token(id);
-            return { id, etag: item.properties.etag };
+            return { id, etag: listedEtag(item.properties?.etag) };
           });
           return { items, continuationToken: page.continuationToken || undefined };
         }
