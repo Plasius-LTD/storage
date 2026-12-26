@@ -8,6 +8,8 @@ The format is based on **[Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
 ### Fixed
 - Reject wildcard revision tokens and account exact JSON structural bytes at the configured payload boundary.
 
@@ -304,7 +306,7 @@ The format is based on **[Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ---
 
-[Unreleased]: https://github.com/Plasius-LTD/storage/compare/v1.3.18...HEAD
+[Unreleased]: https://github.com/Plasius-LTD/storage/compare/v1.4.0...HEAD
 
 ## [1.0.0] - 2026-02-11
 
@@ -349,3 +351,4 @@ The format is based on **[Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 [1.3.16]: https://github.com/Plasius-LTD/storage/releases/tag/v1.3.16
 [1.3.17]: https://github.com/Plasius-LTD/storage/releases/tag/v1.3.17
 [1.3.18]: https://github.com/Plasius-LTD/storage/releases/tag/v1.3.18
+[1.4.0]: https://github.com/Plasius-LTD/storage/releases/tag/v1.4.0
