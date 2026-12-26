@@ -94,7 +94,20 @@
       },
       "default": null
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./private-json-records": {
+      "node": {
+        "import": {
+          "types": "./dist/private-json-records.d.ts",
+          "default": "./dist/private-json-records.js"
+        },
+        "require": {
+          "types": "./dist/private-json-records.d.cts",
+          "default": "./dist/private-json-records.cjs"
+        }
+      },
+      "default": null
+    }
   },
   "module": "./dist/index.js",
   "files": [

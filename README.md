@@ -540,3 +540,26 @@ trusted publisher must be bound to `Plasius-LTD/storage`, `cd.yml`,
 `production`, and `npm publish`. Rollback is to disable `cd.yml`; never restore
 token-based publication.
 <!-- END PLASIUS RELEASE INTEGRITY -->
+
+## Private narrative records (Node only)
+
+`@plasius/storage/private-json-records` provides bounded private JSON Blob
+records with immutable replay, verified reads, ETag CAS and conditional deletion.
+It is separate from the existing PII-free packet protocol, whose restrictions
+remain unchanged. The host owns authorization, private TLS/RBAC/encryption and
+erasure policy. See [the protocol](docs/private-json-records.md) and
+[ADR0010](docs/adrs/adr-0010-private-json-records.md).
+
+```ts
+import { createPrivateJsonRecordStore } from '@plasius/storage/private-json-records';
+const records = createPrivateJsonRecordStore({
+  container, // server-created authenticated private ContainerClient
+  namespace: 'demo', scope: authorizedOpaqueScope, collection: 'sources',
+  validate: (value) => sourceSchema.validate(value).valid,
+  compression: 'gzip', maxRecordBytes: 262144, timeoutMs: 5000,
+});
+await records.create(sourceId, sourceValue, signal);
+```
+
+Never accept scope/credentials/container endpoints directly from a browser.
+A timeout can leave a committed write; reconcile instead of changing its ID.

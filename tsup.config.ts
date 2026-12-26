@@ -5,6 +5,7 @@ export default defineConfig({
     "src/index.ts",
     "src/immutable-assets.ts",
     "src/immutable-json-packets.ts",
+    "src/private-json-records.ts",
   ],
   dts: true,
   sourcemap: true,

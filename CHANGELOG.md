@@ -8,6 +8,9 @@ The format is based on **[Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+- Optional Node-only private JSON records with bounded gzip, verified scoped reads, immutable replay, ETag CAS and conditional deletion; existing PII-free packets are unchanged.
+
 ## [1.3.18] - 2026-12-13
 
 - Refresh npm dependency lockfile to current supported stable versions (weekly maintenance, 2026-12-13). Refresh published Plasius package baselines after upstream releases.
