@@ -181,4 +181,17 @@ describe("private JSON records", () => {
     expect(page.items[0]!.etag).toBe(blob.etag);
     expect(await f.store.remove("one", page.items[0]!.etag)).toBe(true);
   });
+  it("rejects malformed provider listings and write acknowledgements without weakening revision checks", async () => {
+    const f = fixture();
+    await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "invalid" });
+    for (const value of [undefined, "*", '"one", "two"', "invalid", "x".repeat(1025)]) {
+      f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [{ name: "private-json/v1/fixture/actor-1/history/x", properties: { etag: value } }] } }; } });
+      await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "integrity" });
+    }
+    f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [] }, continuationToken: "x".repeat(4097) }; } });
+    await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "integrity" });
+    f.container.getBlockBlobClient = () => ({ uploadData: async () => ({}), download: () => new Promise(() => {}), delete: async () => { throw Error("private provider details"); } });
+    await expect(f.store.create("x", {})).rejects.toMatchObject({ code: "integrity" });
+    await expect(f.store.remove("x", '"one"')).rejects.toMatchObject({ code: "unavailable" });
+  });
 });
