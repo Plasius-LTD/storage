@@ -8,6 +8,9 @@ The format is based on **[Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Fixed
+- Accept the actual Azure SDK ContainerClient stream declaration and validate async byte iteration at runtime; add a strict SDK type-consumer regression.
+
 ## [1.4.0] - 2026-12-26
 
 ### Fixed

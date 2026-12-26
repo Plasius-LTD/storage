@@ -17,7 +17,8 @@ export interface PrivateJsonContainerPort {
       blobHTTPHeaders: { blobContentType: string; blobCacheControl: string };
     }): Promise<{ etag?: string }>;
     download(offset: number, count: undefined, options: { abortSignal: AbortSignal }): Promise<{
-      readableStreamBody?: AsyncIterable<Uint8Array>;
+      /** Azure declares a broader stream shape; validate async iteration before reading. */
+      readableStreamBody?: unknown;
       contentLength?: number;
       contentType?: string;
       etag?: string;
@@ -164,11 +165,12 @@ export function createPrivateJsonRecordStore<T>(options: {
     try { result = await options.container.getBlockBlobClient(prefix + id).download(0, undefined, { abortSignal: signal }); }
     catch (e) { if (status(e, 404, ["BlobNotFound"])) return null; throw e; }
     const maxWireBytes = maxBytes + 4096;
-    if (!result.etag || !result.readableStreamBody || !Number.isSafeInteger(result.contentLength) || result.contentLength! < 0 || result.contentLength! > maxWireBytes) throw new PrivateJsonRecordError("integrity");
+    const stream = result.readableStreamBody;
+    if (!result.etag || !stream || typeof stream !== "object" || typeof (stream as AsyncIterable<unknown>)[Symbol.asyncIterator] !== "function" || !Number.isSafeInteger(result.contentLength) || result.contentLength! < 0 || result.contentLength! > maxWireBytes) throw new PrivateJsonRecordError("integrity");
     const chunks: Uint8Array[] = [];
     let size = 0;
     let count = 0;
-    for await (const chunk of result.readableStreamBody) {
+    for await (const chunk of stream as AsyncIterable<unknown>) {
       if (signal.aborted) throw new PrivateJsonRecordError("aborted");
       if (!(chunk instanceof Uint8Array) || ++count > 65_536) throw new PrivateJsonRecordError("limit");
       chunks.push(chunk);

@@ -38,3 +38,7 @@ returning opaque IDs and ETags without payloads. Maximum1,000 items and4KiB
 provider cursor. Use server-side for reconciliation/authorized erasure, never as
 a public directory. Delete old generations only after writer quiescence and
 repeat the bounded sweep to catch late/orphan writes before reporting erasure.
+
+A strict TypeScript consumer is checked against the actual Azure SDK
+ContainerClient. Its broad stream declaration is accepted only at the type
+boundary; runtime reads require async byte iteration and framing/integrity checks.

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { createPrivateJsonRecordStore, type PrivateJsonContainerPort } from "../src/private-json-records.js";
 
 function fixture(options: Record<string, unknown> = {}) {
@@ -35,6 +37,10 @@ function fixture(options: Record<string, unknown> = {}) {
 }
 
 describe("private JSON records", () => {
+  it("accepts the actual Azure SDK ContainerClient in strict TypeScript", () => {
+    const require = createRequire(import.meta.url);
+    execFileSync(process.execPath, [require.resolve("typescript/lib/tsc.js"), "--noEmit", "--strict", "--skipLibCheck", "--types", "node", "--module", "NodeNext", "--target", "ES2022", "--ignoreConfig", "tests/fixtures/private-json-azure-contract.mts"], { stdio: ["ignore", "pipe", "pipe"] });
+  }, 30_000);
   it("retains exact narrative content, scopes paths, and reconciles immutable replay", async () => {
     const { store, blobs } = fixture();
     const value = { text: "An invented conversation.\n  Keep whitespace.", nested: [1, false, null] };
@@ -125,7 +131,7 @@ describe("private JSON records", () => {
     expect(f.blobs.size).toBe(1);
   });
   it("checks transfer framing, codec and cancellation during an active read", async () => {
-    for (const mutation of ["length", "type", "gzip", "json", "etag"] as const) {
+    for (const mutation of ["length", "type", "gzip", "json", "etag", "stream"] as const) {
       const f = fixture();
       await f.store.create("x", { value: "safe" });
       const old = f.container.getBlockBlobClient.bind(f.container);
@@ -137,6 +143,7 @@ describe("private JSON records", () => {
           if (mutation === "type") return { ...record, contentType: "text/html" };
           if (mutation === "gzip") return { ...record, contentType: "application/vnd.plasius.private-json-v1+gzip" };
           if (mutation === "json") { const bytes = Buffer.from("not json"); return { ...record, contentLength: bytes.length, readableStreamBody: (async function* () { yield bytes; })() }; }
+          if (mutation === "stream") return { ...record, readableStreamBody: { on() {} } };
           return { ...record, etag: undefined };
         } };
       };
