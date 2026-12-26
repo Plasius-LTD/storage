@@ -38,3 +38,14 @@ returning opaque IDs and ETags without payloads. Maximum1,000 items and4KiB
 provider cursor. Use server-side for reconciliation/authorized erasure, never as
 a public directory. Delete old generations only after writer quiescence and
 repeat the bounded sweep to catch late/orphan writes before reporting erasure.
+
+A strict TypeScript consumer is checked against the actual Azure SDK
+ContainerClient. Its broad stream declaration is accepted only at the type
+boundary; runtime reads require async byte iteration and framing/integrity checks.
+
+Conditional revision tokens must be one quoted strong ETag. Wildcards, lists,
+unquoted tokens and header line breaks are rejected, including provider results.
+
+Azure XML listing returns its hexadecimal ETag without header quotes. The list
+boundary restores quotes for that exact value before conditional deletion; it
+continues to reject wildcard/list tokens and validates every returned path.

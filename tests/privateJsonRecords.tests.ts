@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { createPrivateJsonRecordStore, type PrivateJsonContainerPort } from "../src/private-json-records.js";
 
 function fixture(options: Record<string, unknown> = {}) {
@@ -35,6 +37,10 @@ function fixture(options: Record<string, unknown> = {}) {
 }
 
 describe("private JSON records", () => {
+  it("accepts the actual Azure SDK ContainerClient in strict TypeScript", () => {
+    const require = createRequire(import.meta.url);
+    execFileSync(process.execPath, [require.resolve("typescript/lib/tsc.js"), "--noEmit", "--strict", "--skipLibCheck", "--types", "node", "--module", "NodeNext", "--target", "ES2022", "--ignoreConfig", "tests/fixtures/private-json-azure-contract.mts"], { stdio: ["ignore", "pipe", "pipe"] });
+  }, 30_000);
   it("retains exact narrative content, scopes paths, and reconciles immutable replay", async () => {
     const { store, blobs } = fixture();
     const value = { text: "An invented conversation.\n  Keep whitespace.", nested: [1, false, null] };
@@ -60,7 +66,7 @@ describe("private JSON records", () => {
   it("rejects wildcard revision tokens and accepts exact byte-boundary JSON", async () => {
     const { store } = fixture({ maxRecordBytes: 1024, validate: () => true });
     const first = await store.compareAndSwap("head", null, { revision: 1 });
-    for (const etag of ["*", " * ", "\r\n*\r\n"]) {
+    for (const etag of ["*", " * ", "\r\n*\r\n", '"one", "two"', '"one", *', "unquoted"]) {
       await expect(store.compareAndSwap("head", etag, { revision: 2 })).rejects.toMatchObject({ code: "invalid" });
       await expect(store.remove("head", etag)).rejects.toMatchObject({ code: "invalid" });
     }
@@ -125,7 +131,7 @@ describe("private JSON records", () => {
     expect(f.blobs.size).toBe(1);
   });
   it("checks transfer framing, codec and cancellation during an active read", async () => {
-    for (const mutation of ["length", "type", "gzip", "json", "etag"] as const) {
+    for (const mutation of ["length", "length-missing", "length-negative", "length-large", "type", "type-missing", "gzip", "json", "etag", "stream", "stream-null", "stream-string"] as const) {
       const f = fixture();
       await f.store.create("x", { value: "safe" });
       const old = f.container.getBlockBlobClient.bind(f.container);
@@ -134,9 +140,16 @@ describe("private JSON records", () => {
         return { ...client, download: async (...args) => {
           const record = await client.download(...args);
           if (mutation === "length") return { ...record, contentLength: record.contentLength! + 1 };
+          if (mutation === "length-missing") return { ...record, contentLength: undefined };
+          if (mutation === "length-negative") return { ...record, contentLength: -1 };
+          if (mutation === "length-large") return { ...record, contentLength: 1024 * 1024 };
           if (mutation === "type") return { ...record, contentType: "text/html" };
+          if (mutation === "type-missing") return { ...record, contentType: undefined };
           if (mutation === "gzip") return { ...record, contentType: "application/vnd.plasius.private-json-v1+gzip" };
           if (mutation === "json") { const bytes = Buffer.from("not json"); return { ...record, contentLength: bytes.length, readableStreamBody: (async function* () { yield bytes; })() }; }
+          if (mutation === "stream") return { ...record, readableStreamBody: { on() {} } };
+          if (mutation === "stream-null") return { ...record, readableStreamBody: null };
+          if (mutation === "stream-string") return { ...record, readableStreamBody: "not a byte stream" };
           return { ...record, etag: undefined };
         } };
       };
@@ -164,5 +177,33 @@ describe("private JSON records", () => {
     await expect(f.store.listPage({ maxItems: 1, continuationToken: "x".repeat(4097) })).rejects.toMatchObject({ code: "invalid" });
     f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [{ name: "other/scope", properties: { etag: "etag" } }] } }; } });
     await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "integrity" });
+  });
+  it("normalizes the Azure XML-list unquoted hexadecimal ETag for exact conditional deletion", async () => {
+    const f = fixture();
+    await f.store.create("one", {});
+    const blob = [...f.blobs.values()][0]!; blob.etag = '"0x1ABCD"';
+    f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [{ name: [...f.blobs.keys()][0]!, properties: { etag: "0x1ABCD" } }] } }; } });
+    const page = await f.store.listPage({ maxItems: 10 });
+    expect(page.items[0]!.etag).toBe(blob.etag);
+    expect(await f.store.remove("one", page.items[0]!.etag)).toBe(true);
+  });
+  it("rejects malformed provider listings and write acknowledgements without weakening revision checks", async () => {
+    const f = fixture();
+    await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "invalid" });
+    for (const value of [undefined, "*", '"one", "two"', "invalid", "x".repeat(1025)]) {
+      f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [{ name: "private-json/v1/fixture/actor-1/history/x", properties: { etag: value } }] } }; } });
+      await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "integrity" });
+    }
+    for (const name of [undefined, 42, {}, "other-scope/x"]) {
+      f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [{ name: name as string, properties: { etag: '"one"' } }] } }; } });
+      await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "integrity" });
+    }
+    f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [{ name: "private-json/v1/fixture/actor-1/history/x", properties: undefined as unknown as { etag: string } }] } }; } });
+    await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "integrity" });
+    f.container.listBlobsFlat = () => ({ byPage: async function* () { yield { segment: { blobItems: [] }, continuationToken: "x".repeat(4097) }; } });
+    await expect(f.store.listPage({ maxItems: 1 })).rejects.toMatchObject({ code: "integrity" });
+    f.container.getBlockBlobClient = () => ({ uploadData: async () => ({}), download: () => new Promise(() => {}), delete: async () => { throw Error("private provider details"); } });
+    await expect(f.store.create("x", {})).rejects.toMatchObject({ code: "integrity" });
+    await expect(f.store.remove("x", '"one"')).rejects.toMatchObject({ code: "unavailable" });
   });
 });

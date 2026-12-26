@@ -8,6 +8,11 @@ The format is based on **[Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Fixed
+- Normalize Azure XML-list hexadecimal ETags into exact strong conditional tokens.
+- Require exactly one quoted strong ETag, rejecting multi-version lists as well as wildcards.
+- Accept the actual Azure SDK ContainerClient stream declaration and validate async byte iteration at runtime; add a strict SDK type-consumer regression.
+
 ## [1.4.0] - 2026-12-26
 
 ### Fixed
