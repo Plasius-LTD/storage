@@ -57,6 +57,20 @@ describe("private JSON records", () => {
     expect(await store.remove("head", next!.etag)).toBe(true);
     expect(await store.read("head")).toBeNull();
   });
+  it("rejects wildcard revision tokens and accepts exact byte-boundary JSON", async () => {
+    const { store } = fixture({ maxRecordBytes: 1024, validate: () => true });
+    const first = await store.compareAndSwap("head", null, { revision: 1 });
+    for (const etag of ["*", " * ", "\r\n*\r\n"]) {
+      await expect(store.compareAndSwap("head", etag, { revision: 2 })).rejects.toMatchObject({ code: "invalid" });
+      await expect(store.remove("head", etag)).rejects.toMatchObject({ code: "invalid" });
+    }
+    expect((await store.read("head"))?.etag).toBe(first?.etag);
+    await expect(store.create("array", Array(400).fill(0))).resolves.toBeTruthy();
+    const object = { x: "a".repeat(1016) }; // Exactly1,024 UTF-8 JSON bytes.
+    expect(Buffer.byteLength(JSON.stringify(object))).toBe(1024);
+    await expect(store.create("exact", object)).resolves.toBeTruthy();
+    await expect(store.create("over", { x: object.x + "a" })).rejects.toMatchObject({ code: "limit" });
+  });
   it("rejects content tampering and copied scope envelopes", async () => {
     const { store, blobs } = fixture();
     await store.create("turn-1", { text: "original" });

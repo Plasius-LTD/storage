@@ -8,6 +8,9 @@ The format is based on **[Keep a Changelog](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Fixed
+- Reject wildcard revision tokens and account exact JSON structural bytes at the configured payload boundary.
+
 ### Added
 - Optional Node-only private JSON records with bounded gzip, verified scoped reads, immutable replay, ETag CAS and conditional deletion; existing PII-free packets are unchanged.
 

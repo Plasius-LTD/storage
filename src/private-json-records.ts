@@ -87,7 +87,7 @@ function encode(value: unknown, maxBytes: number): string {
       }
       seen.delete(v);
       // Children already charged; charge only structure here.
-      used += keys.length * 2 + 2;
+      used += keys.length === 0 ? 2 : Array.isArray(v) ? keys.length + 1 : keys.length * 2 + 1;
       if (used > maxBytes) throw new PrivateJsonRecordError("limit");
       return result;
     } else throw new PrivateJsonRecordError("invalid");
@@ -229,12 +229,12 @@ export function createPrivateJsonRecordStore<T>(options: {
     },
     async compareAndSwap(id, expectedEtag, value, signal) {
       token(id);
-      if (expectedEtag !== null && (typeof expectedEtag !== "string" || !expectedEtag || expectedEtag.length > 1024)) throw new PrivateJsonRecordError("invalid");
+      if (expectedEtag !== null && (typeof expectedEtag !== "string" || !expectedEtag || expectedEtag.trim() === "*" || /[\r\n]/.test(expectedEtag) || expectedEtag.length > 1024)) throw new PrivateJsonRecordError("invalid");
       return operation(signal, (s) => write(id, expectedEtag, value, s));
     },
     async remove(id, expectedEtag, valueSignal) {
       token(id);
-      if (typeof expectedEtag !== "string" || !expectedEtag || expectedEtag.length > 1024) throw new PrivateJsonRecordError("invalid");
+      if (typeof expectedEtag !== "string" || !expectedEtag || expectedEtag.trim() === "*" || /[\r\n]/.test(expectedEtag) || expectedEtag.length > 1024) throw new PrivateJsonRecordError("invalid");
       return operation(valueSignal, async (s) => {
         try { await options.container.getBlockBlobClient(prefix + id).delete({ abortSignal: s, conditions: { ifMatch: expectedEtag } }); return true; }
         catch (e) { if (condition(e) || status(e, 404, ["BlobNotFound"])) return false; throw e; }
