@@ -9,3 +9,5 @@
 - [ADR-0007: CAS Time-Window Packet Indexes](./adr-0007-cas-time-window-packet-indexes.md)
 - [ADR-0008: Reserve Index Capacity Before Packets](./adr-0008-reserve-index-capacity-before-packets.md)
 - [ADR-0009: Bounded Time-Window Packet Verification](./adr-0009-bounded-time-window-packet-verification.md)
+
+- [ADR0010 — Private JSON records](adr-0010-private-json-records.md)

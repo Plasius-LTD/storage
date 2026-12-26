@@ -39,6 +39,7 @@ const EXPECTED_PUBLIC_PACKAGE_PATHS = Object.freeze([
   "src/index.ts",
   "src/immutable-assets.ts",
   "src/immutable-json-packets.ts",
+  "src/private-json-records.ts",
   "dist/index.js",
   "dist/index.js.map",
   "dist/index.cjs",
@@ -57,6 +58,14 @@ const EXPECTED_PUBLIC_PACKAGE_PATHS = Object.freeze([
   "dist/immutable-json-packets.cjs.map",
   "dist/immutable-json-packets.d.ts",
   "dist/immutable-json-packets.d.cts",
+  "dist/private-json-records.js",
+  "dist/private-json-records.js.map",
+  "dist/private-json-records.cjs",
+  "dist/private-json-records.cjs.map",
+  "dist/private-json-records.d.ts",
+  "dist/private-json-records.d.cts",
+  "docs/private-json-records.md",
+  "docs/adrs/adr-0010-private-json-records.md",
   "docs/adrs/adr-template.md",
   "docs/adrs/adr-0001-storage-package-scope.md",
   "docs/adrs/adr-0002-public-repo-governance.md",
@@ -260,6 +269,13 @@ function verifyInstalledExportMap(consumerDirectory) {
   ) {
     throw new Error("Packed immutable-assets export is not explicitly Node-only.");
   }
+  const privateExport = manifest.exports?.["./private-json-records"];
+  if (privateExport?.node?.import?.types !== "./dist/private-json-records.d.ts" ||
+      privateExport?.node?.import?.default !== "./dist/private-json-records.js" ||
+      privateExport?.node?.require?.types !== "./dist/private-json-records.d.cts" ||
+      privateExport?.node?.require?.default !== "./dist/private-json-records.cjs" || privateExport?.default !== null) {
+    throw new Error("Packed private-json-records export is not explicitly Node-only.");
+  }
   const packetExport = manifest.exports?.["./immutable-json-packets"];
   if (
     packetExport?.node?.import?.types !== "./dist/immutable-json-packets.d.ts" ||
@@ -283,6 +299,8 @@ function verifyInstalledTypeScriptBoundary(consumerDirectory) {
       'import { createImmutableJsonPacketStore } from "@plasius/storage/immutable-json-packets";',
       "void createImmutableAssetStore;",
       "void createImmutableJsonPacketStore;",
+      'import { createPrivateJsonRecordStore } from "@plasius/storage/private-json-records";',
+      "void createPrivateJsonRecordStore;",
     ].join("\n")
   );
   fs.writeFileSync(
@@ -292,6 +310,8 @@ function verifyInstalledTypeScriptBoundary(consumerDirectory) {
       'import packets = require("@plasius/storage/immutable-json-packets");',
       "void storage.createImmutableAssetStore;",
       "void packets.createImmutableJsonPacketStore;",
+      'import privateRecords = require("@plasius/storage/private-json-records");',
+      "void privateRecords.createPrivateJsonRecordStore;",
     ].join("\n")
   );
   fs.writeFileSync(
@@ -309,6 +329,8 @@ function verifyInstalledTypeScriptBoundary(consumerDirectory) {
     ].join("\n")
   );
 
+  fs.writeFileSync(path.join(consumerDirectory, "browser-private-consumer.ts"),
+    'import { createPrivateJsonRecordStore } from "@plasius/storage/private-json-records"; void createPrivateJsonRecordStore;');
   const nodeConfig = writeTypeScriptConfig(consumerDirectory, "tsconfig.node.json", {
     compilerOptions: compilerOptions("NodeNext", "NodeNext"),
     files: ["node-consumer.mts", "node-consumer.cts"],
@@ -317,6 +339,7 @@ function verifyInstalledTypeScriptBoundary(consumerDirectory) {
   for (const [label, file] of [
     ["immutable-assets", "browser-assets-consumer.ts"],
     ["immutable-json-packets", "browser-packets-consumer.ts"],
+    ["private-json-records", "browser-private-consumer.ts"],
   ]) {
     const browserConfig = writeTypeScriptConfig(
       consumerDirectory,
@@ -348,6 +371,7 @@ function verifyBrowserBoundary(consumerDirectory) {
   for (const [label, entrypoint] of [
     ["immutable-assets", "@plasius/storage/immutable-assets"],
     ["immutable-json-packets", "@plasius/storage/immutable-json-packets"],
+    ["private-json-records", "@plasius/storage/private-json-records"],
   ]) {
     let browserBundleRejected = false;
     try {
@@ -376,13 +400,17 @@ function verifyNodeEntrypoints(consumerDirectory) {
   const esmSmoke = `
     const storage = await import("@plasius/storage/immutable-assets");
     const packets = await import("@plasius/storage/immutable-json-packets");
+    const privateRecords = await import("@plasius/storage/private-json-records");
     if (typeof storage.createImmutableAssetStore !== "function") process.exit(1);
+    if (typeof privateRecords.createPrivateJsonRecordStore !== "function") process.exit(1);
     if (typeof packets.createImmutableJsonPacketStore !== "function") process.exit(1);
   `;
   const cjsSmoke = `
     const storage = require("@plasius/storage/immutable-assets");
     const packets = require("@plasius/storage/immutable-json-packets");
+    const privateRecords = require("@plasius/storage/private-json-records");
     if (typeof storage.createImmutableAssetStore !== "function") process.exit(1);
+    if (typeof privateRecords.createPrivateJsonRecordStore !== "function") process.exit(1);
     if (typeof packets.createImmutableJsonPacketStore !== "function") process.exit(1);
   `;
   execFileSync(process.execPath, ["--input-type=module", "--eval", esmSmoke], {
