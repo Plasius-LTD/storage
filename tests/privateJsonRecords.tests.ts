@@ -66,7 +66,7 @@ describe("private JSON records", () => {
   it("rejects wildcard revision tokens and accepts exact byte-boundary JSON", async () => {
     const { store } = fixture({ maxRecordBytes: 1024, validate: () => true });
     const first = await store.compareAndSwap("head", null, { revision: 1 });
-    for (const etag of ["*", " * ", "\r\n*\r\n"]) {
+    for (const etag of ["*", " * ", "\r\n*\r\n", '"one", "two"', '"one", *', "unquoted"]) {
       await expect(store.compareAndSwap("head", etag, { revision: 2 })).rejects.toMatchObject({ code: "invalid" });
       await expect(store.remove("head", etag)).rejects.toMatchObject({ code: "invalid" });
     }

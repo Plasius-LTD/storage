@@ -42,3 +42,6 @@ repeat the bounded sweep to catch late/orphan writes before reporting erasure.
 A strict TypeScript consumer is checked against the actual Azure SDK
 ContainerClient. Its broad stream declaration is accepted only at the type
 boundary; runtime reads require async byte iteration and framing/integrity checks.
+
+Conditional revision tokens must be one quoted strong ETag. Wildcards, lists,
+unquoted tokens and header line breaks are rejected, including provider results.

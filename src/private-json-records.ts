@@ -54,6 +54,9 @@ const tokenPattern = /^[a-z0-9][a-z0-9-]{0,127}$/;
 function token(value: unknown): asserts value is string {
   if (typeof value !== "string" || !tokenPattern.test(value)) throw new PrivateJsonRecordError("invalid");
 }
+function etag(value: unknown): value is string {
+  return typeof value === "string" && /^"[^"\r\n]{1,1022}"$/.test(value);
+}
 function bound(value: number, min: number, max: number) {
   if (!Number.isSafeInteger(value) || value < min || value > max) throw new PrivateJsonRecordError("invalid");
   return value;
@@ -166,7 +169,7 @@ export function createPrivateJsonRecordStore<T>(options: {
     catch (e) { if (status(e, 404, ["BlobNotFound"])) return null; throw e; }
     const maxWireBytes = maxBytes + 4096;
     const stream = result.readableStreamBody;
-    if (!result.etag || !stream || typeof stream !== "object" || typeof (stream as AsyncIterable<unknown>)[Symbol.asyncIterator] !== "function" || !Number.isSafeInteger(result.contentLength) || result.contentLength! < 0 || result.contentLength! > maxWireBytes) throw new PrivateJsonRecordError("integrity");
+    if (!etag(result.etag) || !stream || typeof stream !== "object" || typeof (stream as AsyncIterable<unknown>)[Symbol.asyncIterator] !== "function" || !Number.isSafeInteger(result.contentLength) || result.contentLength! < 0 || result.contentLength! > maxWireBytes) throw new PrivateJsonRecordError("integrity");
     const chunks: Uint8Array[] = [];
     let size = 0;
     let count = 0;
@@ -196,7 +199,7 @@ export function createPrivateJsonRecordStore<T>(options: {
         abortSignal: signal, conditions: expected === null ? { ifNoneMatch: "*" } : { ifMatch: expected },
         blobHTTPHeaders: { blobContentType: data.type, blobCacheControl: "private, no-store" },
       });
-      if (!response.etag) throw new PrivateJsonRecordError("integrity");
+      if (!etag(response.etag)) throw new PrivateJsonRecordError("integrity");
       return { value: data.value, etag: response.etag, digest: data.hash };
     } catch (e) { if (condition(e)) return null; throw e; }
   }
@@ -209,7 +212,7 @@ export function createPrivateJsonRecordStore<T>(options: {
         for await (const page of options.container.listBlobsFlat({ prefix, abortSignal: s }).byPage({ maxPageSize: maxItems, continuationToken: settings.continuationToken })) {
           if (!page.segment || !Array.isArray(page.segment.blobItems) || page.segment.blobItems.length > maxItems || page.continuationToken !== undefined && (typeof page.continuationToken !== "string" || Buffer.byteLength(page.continuationToken) > 4096)) throw new PrivateJsonRecordError("integrity");
           const items = page.segment.blobItems.map((item) => {
-            if (typeof item.name !== "string" || !item.name.startsWith(prefix) || !item.properties?.etag || item.properties.etag.length > 1024) throw new PrivateJsonRecordError("integrity");
+            if (typeof item.name !== "string" || !item.name.startsWith(prefix) || !etag(item.properties?.etag)) throw new PrivateJsonRecordError("integrity");
             const id = item.name.slice(prefix.length); token(id);
             return { id, etag: item.properties.etag };
           });
@@ -231,12 +234,12 @@ export function createPrivateJsonRecordStore<T>(options: {
     },
     async compareAndSwap(id, expectedEtag, value, signal) {
       token(id);
-      if (expectedEtag !== null && (typeof expectedEtag !== "string" || !expectedEtag || expectedEtag.trim() === "*" || /[\r\n]/.test(expectedEtag) || expectedEtag.length > 1024)) throw new PrivateJsonRecordError("invalid");
+      if (expectedEtag !== null && !etag(expectedEtag)) throw new PrivateJsonRecordError("invalid");
       return operation(signal, (s) => write(id, expectedEtag, value, s));
     },
     async remove(id, expectedEtag, valueSignal) {
       token(id);
-      if (typeof expectedEtag !== "string" || !expectedEtag || expectedEtag.trim() === "*" || /[\r\n]/.test(expectedEtag) || expectedEtag.length > 1024) throw new PrivateJsonRecordError("invalid");
+      if (!etag(expectedEtag)) throw new PrivateJsonRecordError("invalid");
       return operation(valueSignal, async (s) => {
         try { await options.container.getBlockBlobClient(prefix + id).delete({ abortSignal: s, conditions: { ifMatch: expectedEtag } }); return true; }
         catch (e) { if (condition(e) || status(e, 404, ["BlobNotFound"])) return false; throw e; }
